@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>547网站访问性检查工具</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 24px 16px;
+            color: #0f172a;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        /* 头部卡片 */
+        .header-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 2rem;
+            padding: 1.5rem 2rem;
+            margin-bottom: 2rem;
+            color: white;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+        }
+
+        .header-card h1 {
+            margin: 0 0 0.5rem 0;
+            font-weight: 700;
+            font-size: 1.8rem;
+            letter-spacing: -0.01em;
+        }
+
+        .header-card p {
+            margin: 0;
+            opacity: 0.85;
+            font-size: 1rem;
+        }
+
+        .badge-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-top: 1.25rem;
+        }
+
+        .badge {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(4px);
+            padding: 0.3rem 1rem;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        /* 网格布局 */
+        .sites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.75rem;
+            margin-bottom: 2.5rem;
+        }
+
+        /* 站点卡片 */
+        .site-card {
+            background: white;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid #e2e8f0;
+        }
+
+        .site-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 20px 25px -12px rgba(0,0,0,0.15);
+        }
+
+        .card-header {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid #eef2ff;
+            background: #fafcff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .site-url {
+            font-family: 'SF Mono', 'Menlo', monospace;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e40af;
+            background: #eef2ff;
+            padding: 0.25rem 0.7rem;
+            border-radius: 30px;
+            word-break: break-all;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.9rem;
+            border-radius: 40px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .status-badge.loading {
+            background: #fef9c3;
+            color: #854d0e;
+        }
+
+        .status-badge.success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-badge.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .card-body {
+            padding: 1.2rem 1.5rem 1.5rem;
+        }
+
+        .info-row {
+            display: flex;
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .info-label {
+            font-weight: 600;
+            min-width: 85px;
+            color: #334155;
+        }
+
+        .info-value {
+            color: #1e293b;
+            word-break: break-word;
+            flex: 1;
+        }
+
+        .preview-box {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 0.9rem;
+            margin-top: 0.75rem;
+            border: 1px solid #e2edff;
+            font-size: 0.85rem;
+            max-height: 140px;
+            overflow-y: auto;
+        }
+
+        .preview-box p {
+            margin: 0.2rem 0;
+            color: #2c3e66;
+        }
+
+        .title-fallback {
+            font-style: italic;
+            color: #64748b;
+        }
+
+        hr {
+            margin: 1rem 0;
+            border-color: #eef2ff;
+        }
+
+        button.refresh-btn {
+            background: none;
+            border: 1px solid #cbd5e1;
+            background: white;
+            padding: 0.3rem 1rem;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #1e293b;
+        }
+
+        button.refresh-btn:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #475569;
+            background: #eef2ff80;
+            border-radius: 2rem;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #e2e8f0;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 680px) {
+            .card-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .info-label {
+                min-width: 70px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header-card">
+        <h1>547网站访问性检查</h1>
+        <p>DeepSeek生成</p>
+    </div>
+
+    <div class="sites-grid" id="sitesGrid">
+        <!-- 三个站点卡片会被js动态渲染，方便统一管理状态 -->
+    </div>
+    <div class="footer-note">
+        ⚠️ 注意：由于浏览器跨域限制（CORS），直接 fetch 第三方网站可能被阻止。<br>
+        本工具使用 <strong>跨域代理（cors-anywhere 演示 + 后备模式）</strong> 尝试获取内容，<br>
+        如果完全被阻止则显示“访问受限”，但仍可标记 HTTP 状态。最准确检测请结合手动访问。
+    </div>
+</div>
+
+<script>
+    // 待检测的网站列表
+    const sites = [
+        { url: "https://lazxg547b.pages.dev/", name: "站点 A · pages.dev" },
+        { url: "https://lazx547.github.io/", name: "站点 B · GitHub Pages" },
+        { url: "https://lazx547-github-io.pages.dev/", name: "站点 C · 镜像pages" }
+    ];
+
+    // 用于代理请求 (避免 cors 过于严格, 使用公共代理，注意稳定性，仅做测试)
+    // 注意：实际使用中代理可能限流，为了演示我们优先使用直接fetch，若失败则提示受限。
+    // 但为了尽量展示访问性结果，会同时检测HTTP状态。若因CORS无法读取内容，会标记“可访问但无法读取细节”。
+    const CORS_PROXY = "https://api.allorigins.win/get?url=";  // 返回json，需解析
+    // 备选不代理直接请求
+
+    // 工具函数: 带超时的fetch
+    async function fetchWithTimeout(resource, options = {}, timeout = 8000) {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), timeout);
+        try {
+            const response = await fetch(resource, {
+                ...options,
+                signal: controller.signal,
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (compatible; AccessCheck/1.0)',
+                    ...options.headers,
+                }
+            });
+            clearTimeout(id);
+            return response;
+        } catch (err) {
+            clearTimeout(id);
+            throw err;
+        }
+    }
+
+    // 尝试通过代理获取页面内容 (为了提取标题和预览)
+    async function tryGetWithProxy(originalUrl) {
+        try {
+            const proxyUrl = `${CORS_PROXY}${encodeURIComponent(originalUrl)}`;
+            const resp = await fetchWithTimeout(proxyUrl, {}, 10000);
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.contents) {
+                    return { html: data.contents, viaProxy: true };
+                }
+            }
+            return null;
+        } catch (e) {
+            console.warn(`Proxy fail for ${originalUrl}`, e);
+            return null;
+        }
+    }
+
+    // 从HTML字符串中提取标题
+    function extractTitleFromHtml(html) {
+        const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (match && match[1]) return match[1].trim();
+        // 如果没有title, 尝试找h1
+        const h1Match = html.match(/<h1[^>]*>([^<]+)<\/h1>/i);
+        if (h1Match && h1Match[1]) return h1Match[1].trim();
+        return "未定义标题";
+    }
+
+    // 提取前200个文字预览（去除html标签）
+    function extractTextPreview(html, maxLen = 180) {
+        const text = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
+                        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
+                        .replace(/<[^>]+>/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+        return text.length > maxLen ? text.substring(0, maxLen) + '…' : (text || "无文本内容");
+    }
+
+    // 核心检测函数：更新卡片
+    async function checkSite(site, cardElement) {
+        const statusSpan = cardElement.querySelector('.status-badge');
+        const titleSpan = cardElement.querySelector('.info-value.title-value');
+        const previewDiv = cardElement.querySelector('.preview-box .preview-text');
+        const statusTextSpan = cardElement.querySelector('.http-status-value');
+
+        // 设置加载状态
+        statusSpan.innerHTML = '<span class="loading-spinner"></span>检测中';
+        statusSpan.classList.add('loading');
+        statusSpan.classList.remove('success', 'error');
+
+        let finalStatus = '未知';
+        let finalTitle = '—';
+        let finalPreview = '正在尝试获取内容...';
+        let httpStatus = '未获取';
+        let accessOk = false;
+
+        // 1. 先尝试直接fetch (会受CORS影响但至少能拿到opaque响应)
+        try {
+            const directResp = await fetchWithTimeout(site.url, { method: 'HEAD', mode: 'cors' }, 5000);
+            httpStatus = `${directResp.status} ${directResp.statusText}`;
+            if (directResp.ok) {
+                accessOk = true;
+                finalStatus = '✅ 可访问 (HEAD请求成功)';
+                statusSpan.classList.add('success');
+            } else {
+                finalStatus = `❌ 响应异常 (${directResp.status})`;
+                statusSpan.classList.add('error');
+                accessOk = false;
+            }
+        } catch (directErr) {
+            console.log(`Direct fetch error (CORS/network) for ${site.url}:`, directErr);
+            httpStatus = 'CORS/网络限制';
+            finalStatus = '⚠️ 请求受限 (浏览器跨域阻止)';
+            statusSpan.classList.add('error');
+            accessOk = false;
+        }
+
+        // 2. 尝试通过代理获取页面真实内容 (为了提取标题预览)
+        let proxySuccess = false;
+        const proxyResult = await tryGetWithProxy(site.url);
+        if (proxyResult && proxyResult.html) {
+            proxySuccess = true;
+            const htmlContent = proxyResult.html;
+            const extractedTitle = extractTitleFromHtml(htmlContent);
+            finalTitle = extractedTitle;
+            finalPreview = extractTextPreview(htmlContent, 150);
+            // 如果之前因为CORS显示受限，但代理拿到了内容，则修正状态为可访问
+            if (!accessOk) {
+                finalStatus = '✅ 可访问 (内容获取成功)';
+                statusSpan.classList.remove('error');
+                statusSpan.classList.add('success');
+                accessOk = true;
+            } else if (accessOk) {
+                finalStatus = '✅ 可访问 (页面结构完整)';
+            }
+        } else {
+            // 代理失败，显示基础信息
+            if (accessOk) {
+                finalTitle = `(HEAD请求成功但内容未加载)`;
+                finalPreview = `由于CORS策略限制，无法获取页面具体标题和预览。但服务器响应正常，网站可访问。`;
+            } else {
+                finalTitle = `访问失败 / 不可达`;
+                finalPreview = `无法连接到服务器或域名解析失败，也可能是GitHub Pages被阻断。请手动检查网络或VPN环境。`;
+            }
+        }
+
+        // 针对 github.io 和 pages.dev 特殊提示
+        if (site.url.includes('github.io') && !accessOk && !proxySuccess) {
+            finalPreview = 'GitHub Pages 可能在中国大陆部分地区访问不稳定，或仓库未开启Pages服务。请尝试使用代理或手动打开。';
+        }
+        if (site.url.includes('lazx547-github-io.pages.dev') && !accessOk && !proxySuccess) {
+            finalPreview = '该镜像地址可能未正确配置，或者与原站内容相同但服务不可达。';
+        }
+
+        // 更新UI
+        statusSpan.innerHTML = finalStatus;
+        titleSpan.innerText = finalTitle;
+        previewDiv.innerText = finalPreview;
+        statusTextSpan.innerText = httpStatus;
+
+        // 给title一个后备样式
+        if (finalTitle === '—' && proxySuccess === false && accessOk === false) {
+            titleSpan.innerHTML = '<span class="title-fallback">无法获取标题</span>';
+        } else {
+            titleSpan.innerText = finalTitle;
+        }
+    }
+
+    // 渲染所有卡片
+    function renderSites() {
+        const grid = document.getElementById('sitesGrid');
+        grid.innerHTML = '';
+        for (let i = 0; i < sites.length; i++) {
+            const site = sites[i];
+            const card = document.createElement('div');
+            card.className = 'site-card';
+            card.dataset.url = site.url;
+            card.innerHTML = `
+                <div class="card-header">
+                    <span class="site-url">${escapeHtml(site.url)}</span>
+                    <span class="status-badge loading">初始化</span>
+                </div>
+                <div class="card-body">
+                    <div class="info-row">
+                        <div class="info-label">📌 站点标识</div>
+                        <div class="info-value">${escapeHtml(site.name)}</div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">📄 页面标题</div>
+                        <div class="info-value title-value">加载中...</div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-label">🌐 HTTP状态</div>
+                        <div class="info-value http-status-value">—</div>
+                    </div>
+                    <div class="preview-box">
+                        <div style="font-weight:600; margin-bottom:6px;">📋 内容预览</div>
+                        <div class="preview-text" style="line-height:1.4;">正在检测站点访问性...</div>
+                    </div>
+                    <div style="margin-top: 12px; text-align: right;">
+                        <button class="refresh-btn" data-url="${escapeHtml(site.url)}">⟳ 重新检测</button>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+            // 绑定刷新按钮事件
+            const btn = card.querySelector('.refresh-btn');
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                checkSite(site, card);
+            });
+            // 开始检测
+            checkSite(site, card);
+        }
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+            return c;
+        });
+    }
+
+    // 页面启动渲染
+    renderSites();
+</script>
+</body>
+</html>

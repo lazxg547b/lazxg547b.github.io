@@ -1,484 +1,95 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
+    <meta name="keywords" content="547班, 隆安中学" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>547网站访问性检查工具</title>
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-            background: #f1f5f9;
-            margin: 0;
-            padding: 24px 16px;
-            color: #0f172a;
-        }
-
-        .container {
-            max-width: 1100px;
-            margin: 0 auto;
-        }
-
-        /* 头部卡片 */
-        .header-card {
-            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-            border-radius: 2rem;
-            padding: 1.5rem 2rem;
-            margin-bottom: 2rem;
-            color: white;
-            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
-        }
-
-        .header-card h1 {
-            margin: 0 0 0.5rem 0;
-            font-weight: 700;
-            font-size: 1.8rem;
-            letter-spacing: -0.01em;
-        }
-
-        .header-card p {
-            margin: 0;
-            opacity: 0.85;
-            font-size: 1rem;
-        }
-
-        .badge-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-top: 1.25rem;
-        }
-
-        .badge {
-            background: rgba(255,255,255,0.15);
-            backdrop-filter: blur(4px);
-            padding: 0.3rem 1rem;
-            border-radius: 40px;
-            font-size: 0.8rem;
-            font-weight: 500;
-        }
-
-        /* 网格布局 */
-        .sites-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 1.75rem;
-            margin-bottom: 2.5rem;
-        }
-
-        /* 站点卡片 */
-        .site-card {
-            background: white;
-            border-radius: 1.5rem;
-            overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            border: 1px solid #e2e8f0;
-        }
-
-        .site-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 20px 25px -12px rgba(0,0,0,0.15);
-        }
-
-        .card-header {
-            padding: 1.2rem 1.5rem;
-            border-bottom: 1px solid #eef2ff;
-            background: #fafcff;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-        }
-
-        .site-url {
-            font-family: 'SF Mono', 'Menlo', monospace;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #1e40af;
-            background: #eef2ff;
-            padding: 0.25rem 0.7rem;
-            border-radius: 30px;
-            word-break: break-all;
-        }
-
-        .status-badge {
-            font-size: 0.75rem;
-            font-weight: 600;
-            padding: 0.25rem 0.9rem;
-            border-radius: 40px;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-            background: #e2e8f0;
-            color: #334155;
-        }
-
-        .status-badge.loading {
-            background: #fef9c3;
-            color: #854d0e;
-        }
-
-        .status-badge.success {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .status-badge.error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .card-body {
-            padding: 1.2rem 1.5rem 1.5rem;
-        }
-
-        .info-row {
-            display: flex;
-            margin-bottom: 0.75rem;
-            font-size: 0.9rem;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-        }
-
-        .info-label {
-            font-weight: 600;
-            min-width: 85px;
-            color: #334155;
-        }
-
-        .info-value {
-            color: #1e293b;
-            word-break: break-word;
-            flex: 1;
-        }
-
-        .preview-box {
-            background: #f8fafc;
-            border-radius: 1rem;
-            padding: 0.9rem;
-            margin-top: 0.75rem;
-            border: 1px solid #e2edff;
-            font-size: 0.85rem;
-            max-height: 140px;
-            overflow-y: auto;
-        }
-
-        .preview-box p {
-            margin: 0.2rem 0;
-            color: #2c3e66;
-        }
-
-        .title-fallback {
-            font-style: italic;
-            color: #64748b;
-        }
-
-        hr {
-            margin: 1rem 0;
-            border-color: #eef2ff;
-        }
-
-        button.refresh-btn {
-            background: none;
-            border: 1px solid #cbd5e1;
-            background: white;
-            padding: 0.3rem 1rem;
-            border-radius: 30px;
-            font-size: 0.7rem;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            color: #1e293b;
-        }
-
-        button.refresh-btn:hover {
-            background: #f1f5f9;
-            border-color: #94a3b8;
-        }
-
-        .footer-note {
-            text-align: center;
-            font-size: 0.8rem;
-            color: #475569;
-            background: #eef2ff80;
-            border-radius: 2rem;
-            padding: 1rem;
-            margin-top: 1rem;
-        }
-
-        .loading-spinner {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            border: 2px solid #e2e8f0;
-            border-top-color: #3b82f6;
-            border-radius: 50%;
-            animation: spin 0.7s linear infinite;
-            margin-right: 6px;
-            vertical-align: middle;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        @media (max-width: 680px) {
-            .card-header {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .info-label {
-                min-width: 70px;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="icon" href="./2024547.ico" type="image/x-icon">
 </head>
+
 <body>
-<div class="container">
-    <div class="header-card">
-        <h1>547网站访问性检查</h1>
-        <p>DeepSeek生成</p>
-    </div>
-
-    <div class="sites-grid" id="sitesGrid">
-        <!-- 三个站点卡片会被js动态渲染，方便统一管理状态 -->
-    </div>
-    <div class="footer-note">
-        ⚠️ 注意：由于浏览器跨域限制（CORS），直接 fetch 第三方网站可能被阻止。<br>
-        本工具使用 <strong>跨域代理（cors-anywhere 演示 + 后备模式）</strong> 尝试获取内容，<br>
-        如果完全被阻止则显示“访问受限”，但仍可标记 HTTP 状态。最准确检测请结合手动访问。
-    </div>
-</div>
-
-<script>
-    // 待检测的网站列表
-    const sites = [
-        { url: "https://lazxg547b.pages.dev/", name: "站点 A · pages.dev" },
-        { url: "https://lazx547.github.io/", name: "站点 B · GitHub Pages" },
-        { url: "https://lazx547-github-io.pages.dev/", name: "站点 C · 镜像pages" }
-    ];
-
-    // 用于代理请求 (避免 cors 过于严格, 使用公共代理，注意稳定性，仅做测试)
-    // 注意：实际使用中代理可能限流，为了演示我们优先使用直接fetch，若失败则提示受限。
-    // 但为了尽量展示访问性结果，会同时检测HTTP状态。若因CORS无法读取内容，会标记“可访问但无法读取细节”。
-    const CORS_PROXY = "https://api.allorigins.win/get?url=";  // 返回json，需解析
-    // 备选不代理直接请求
-
-    // 工具函数: 带超时的fetch
-    async function fetchWithTimeout(resource, options = {}, timeout = 8000) {
-        const controller = new AbortController();
-        const id = setTimeout(() => controller.abort(), timeout);
-        try {
-            const response = await fetch(resource, {
-                ...options,
-                signal: controller.signal,
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (compatible; AccessCheck/1.0)',
-                    ...options.headers,
-                }
-            });
-            clearTimeout(id);
-            return response;
-        } catch (err) {
-            clearTimeout(id);
-            throw err;
-        }
-    }
-
-    // 尝试通过代理获取页面内容 (为了提取标题和预览)
-    async function tryGetWithProxy(originalUrl) {
-        try {
-            const proxyUrl = `${CORS_PROXY}${encodeURIComponent(originalUrl)}`;
-            const resp = await fetchWithTimeout(proxyUrl, {}, 10000);
-            if (resp.ok) {
-                const data = await resp.json();
-                if (data && data.contents) {
-                    return { html: data.contents, viaProxy: true };
-                }
-            }
-            return null;
-        } catch (e) {
-            console.warn(`Proxy fail for ${originalUrl}`, e);
-            return null;
-        }
-    }
-
-    // 从HTML字符串中提取标题
-    function extractTitleFromHtml(html) {
-        const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-        if (match && match[1]) return match[1].trim();
-        // 如果没有title, 尝试找h1
-        const h1Match = html.match(/<h1[^>]*>([^<]+)<\/h1>/i);
-        if (h1Match && h1Match[1]) return h1Match[1].trim();
-        return "未定义标题";
-    }
-
-    // 提取前200个文字预览（去除html标签）
-    function extractTextPreview(html, maxLen = 180) {
-        const text = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-                        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-                        .replace(/<[^>]+>/g, ' ')
-                        .replace(/\s+/g, ' ')
-                        .trim();
-        return text.length > maxLen ? text.substring(0, maxLen) + '…' : (text || "无文本内容");
-    }
-
-    // 核心检测函数：更新卡片
-    async function checkSite(site, cardElement) {
-        const statusSpan = cardElement.querySelector('.status-badge');
-        const titleSpan = cardElement.querySelector('.info-value.title-value');
-        const previewDiv = cardElement.querySelector('.preview-box .preview-text');
-        const statusTextSpan = cardElement.querySelector('.http-status-value');
-
-        // 设置加载状态
-        statusSpan.innerHTML = '<span class="loading-spinner"></span>检测中';
-        statusSpan.classList.add('loading');
-        statusSpan.classList.remove('success', 'error');
-
-        let finalStatus = '未知';
-        let finalTitle = '—';
-        let finalPreview = '正在尝试获取内容...';
-        let httpStatus = '未获取';
-        let accessOk = false;
-
-        // 1. 先尝试直接fetch (会受CORS影响但至少能拿到opaque响应)
-        try {
-            const directResp = await fetchWithTimeout(site.url, { method: 'HEAD', mode: 'cors' }, 5000);
-            httpStatus = `${directResp.status} ${directResp.statusText}`;
-            if (directResp.ok) {
-                accessOk = true;
-                finalStatus = '✅ 可访问 (HEAD请求成功)';
-                statusSpan.classList.add('success');
-            } else {
-                finalStatus = `❌ 响应异常 (${directResp.status})`;
-                statusSpan.classList.add('error');
-                accessOk = false;
-            }
-        } catch (directErr) {
-            console.log(`Direct fetch error (CORS/network) for ${site.url}:`, directErr);
-            httpStatus = 'CORS/网络限制';
-            finalStatus = '⚠️ 请求受限 (浏览器跨域阻止)';
-            statusSpan.classList.add('error');
-            accessOk = false;
-        }
-
-        // 2. 尝试通过代理获取页面真实内容 (为了提取标题预览)
-        let proxySuccess = false;
-        const proxyResult = await tryGetWithProxy(site.url);
-        if (proxyResult && proxyResult.html) {
-            proxySuccess = true;
-            const htmlContent = proxyResult.html;
-            const extractedTitle = extractTitleFromHtml(htmlContent);
-            finalTitle = extractedTitle;
-            finalPreview = extractTextPreview(htmlContent, 150);
-            // 如果之前因为CORS显示受限，但代理拿到了内容，则修正状态为可访问
-            if (!accessOk) {
-                finalStatus = '✅ 可访问 (内容获取成功)';
-                statusSpan.classList.remove('error');
-                statusSpan.classList.add('success');
-                accessOk = true;
-            } else if (accessOk) {
-                finalStatus = '✅ 可访问 (页面结构完整)';
-            }
-        } else {
-            // 代理失败，显示基础信息
-            if (accessOk) {
-                finalTitle = `(HEAD请求成功但内容未加载)`;
-                finalPreview = `由于CORS策略限制，无法获取页面具体标题和预览。但服务器响应正常，网站可访问。`;
-            } else {
-                finalTitle = `访问失败 / 不可达`;
-                finalPreview = `无法连接到服务器或域名解析失败，也可能是GitHub Pages被阻断。请手动检查网络或VPN环境。`;
-            }
-        }
-
-        // 针对 github.io 和 pages.dev 特殊提示
-        if (site.url.includes('github.io') && !accessOk && !proxySuccess) {
-            finalPreview = 'GitHub Pages 可能在中国大陆部分地区访问不稳定，或仓库未开启Pages服务。请尝试使用代理或手动打开。';
-        }
-        if (site.url.includes('lazx547-github-io.pages.dev') && !accessOk && !proxySuccess) {
-            finalPreview = '该镜像地址可能未正确配置，或者与原站内容相同但服务不可达。';
-        }
-
-        // 更新UI
-        statusSpan.innerHTML = finalStatus;
-        titleSpan.innerText = finalTitle;
-        previewDiv.innerText = finalPreview;
-        statusTextSpan.innerText = httpStatus;
-
-        // 给title一个后备样式
-        if (finalTitle === '—' && proxySuccess === false && accessOk === false) {
-            titleSpan.innerHTML = '<span class="title-fallback">无法获取标题</span>';
-        } else {
-            titleSpan.innerText = finalTitle;
-        }
-    }
-
-    // 渲染所有卡片
-    function renderSites() {
-        const grid = document.getElementById('sitesGrid');
-        grid.innerHTML = '';
-        for (let i = 0; i < sites.length; i++) {
-            const site = sites[i];
-            const card = document.createElement('div');
-            card.className = 'site-card';
-            card.dataset.url = site.url;
-            card.innerHTML = `
-                <div class="card-header">
-                    <span class="site-url">${escapeHtml(site.url)}</span>
-                    <span class="status-badge loading">初始化</span>
+    <header id="heard" style="background-color:var(--nav-bg-color);height: 102;width: 100%;margin: 0;" class="center">
+        <div style="width: 1200;margin: 0 auto;">
+            <div id="header" style="background-color:var(--nav-bg-color);height:60;min-width: 600;max-width: 1200;"
+                class="center">
+                <div id="menu" style="width:60px;height:60px;float:left;">
+                    <img src="./2024547.jpg" style="width:60px;height:60px;" class="ico" id="web-icon">
                 </div>
-                <div class="card-body">
-                    <div class="info-row">
-                        <div class="info-label">📌 站点标识</div>
-                        <div class="info-value">${escapeHtml(site.name)}</div>
-                    </div>
-                    <div class="info-row">
-                        <div class="info-label">📄 页面标题</div>
-                        <div class="info-value title-value">加载中...</div>
-                    </div>
-                    <div class="info-row">
-                        <div class="info-label">🌐 HTTP状态</div>
-                        <div class="info-value http-status-value">—</div>
-                    </div>
-                    <div class="preview-box">
-                        <div style="font-weight:600; margin-bottom:6px;">📋 内容预览</div>
-                        <div class="preview-text" style="line-height:1.4;">正在检测站点访问性...</div>
-                    </div>
-                    <div style="margin-top: 12px; text-align: right;">
-                        <button class="refresh-btn" data-url="${escapeHtml(site.url)}">⟳ 重新检测</button>
+                <div style="height:60px;float:left;">
+                    <h1 style="font-size: 40px;margin-block-start: 5px;margin-top: -4px;">547网站访问性检测</h1>
+                </div>
+                <div style="float:right;width: 40;height: 40;border-radius: 5%;" class="img_a">
+                    <a href="https://github.com/lazx547/lazx547.github.io" target="_blank">
+                        <svg height="40" aria-hidden="true" viewBox="0 0 24 24" version="1.1" width="40"
+                            data-view-component="true">
+                            <path fill="var(--icon-fill-color)"
+                                d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.127-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.797 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.471-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.111-.275-.496-1.402.11-2.915 0 0 .921-.288 3.024 1.128a10.193 10.193 0 0 1 2.75-.371c.936 0 1.871.123 2.75.371 2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.221 2.64.111 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.571 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522C19.851 20.979 23 16.854 23 12c0-6.077-4.922-11-11-11Z">
+                            </path>
+                        </svg>
+                    </a>
+                </div>
+                <div style="float:right;width: 40;height: 40;border-radius: 5%;" class="img_a">
+                    <a href="https://lazx547.github.io" target="_blank">
+                        <svg width="40" height="40">
+                            <text x="40" y="15" text-anchor="end" font-family="Calibri" font-size="14"
+                                font-weight="bold" fill="var(--icon-fill-color)">
+                                GitHub<tspan x="40" dy="15">.io</tspan>
+                            </text>
+                        </svg>
+                    </a>
+                </div>
+                <div style="float:right;width: 40;height: 40;border-radius: 5%;" class="img_a">
+                    <a href="https://lazxg547b.pages.dev" target="_blank">
+                        <svg width="40" height="40" viewBox="0 0 1230.574 519.774" xmlns="http://www.w3.org/2000/svg"
+                            preserveAspectRatio="xMidYMid meet">
+                            <path fill="#F78100"
+                                d="M784.025,512.011l5.872-20.311c6.998-24.169,4.394-46.511-7.349-62.926c-10.801-15.122-28.804-24.022-50.666-25.056l-414.114-5.281c-2.788-0.147-5.096-1.403-6.518-3.471c-1.44-2.123-1.773-4.856-0.886-7.478c1.366-4.08,5.41-7.164,9.62-7.349l417.954-5.299c49.576-2.271,103.252-42.505,122.048-91.564l23.837-62.28c0.657-1.696,0.952-3.493,0.94-5.294c-0.007-0.984-0.078-1.969-0.294-2.94C857.383,91.028,748.758,0,618.863,0c-119.685,0-221.312,77.254-257.76,184.623c-23.523-17.652-53.62-27.031-85.969-23.801c-57.423,5.706-103.565,51.94-109.271,109.363c-1.496,14.901-0.277,29.284,3.158,42.8C75.222,315.718,0,392.566,0,487.029c0,8.549,0.646,16.95,1.846,25.166c0.591,3.988,3.952,6.98,7.977,6.98l764.527,0.092c0.076,0,0.142-0.034,0.218-0.036C778.942,519.134,782.79,516.24,784.025,512.011z">
+                            </path>
+                            <path fill="#FBAC42"
+                                d="M921.982,225.558c-3.841,0-7.663,0.111-11.466,0.295c-0.628,0.033-1.224,0.185-1.796,0.385c-1.985,0.696-3.566,2.305-4.168,4.397l-16.286,56.242c-6.998,24.169-4.395,46.493,7.349,62.907c10.801,15.14,28.804,24.022,50.665,25.056l88.277,5.299c2.604,0.129,4.893,1.385,6.297,3.416c1.477,2.142,1.809,4.893,0.923,7.515c-1.385,4.081-5.41,7.164-9.601,7.349l-91.73,5.299c-49.798,2.29-103.473,42.505-122.27,91.564l-6.629,17.319c-1.206,3.134,1.039,6.472,4.354,6.635c0.084,0.004,0.159,0.031,0.244,0.031h315.626c3.766,0,7.127-2.456,8.142-6.075c5.484-19.498,8.402-40.048,8.402-61.301C1148.315,326.889,1046.984,225.558,921.982,225.558z">
+                            </path>
+                        </svg>
+                    </a>
+                </div>
+                <div style="float:right;width: 40;height: 40;">
+                </div>
+                <div>
+                    <button style="float:right;width: 40;height: 40;border-radius: 5%;" id="theme-toggle">
+                        <svg viewBox="0 0 24 24" width="38" height="38" fill="var(--icon-fill-color)">
+                            <path
+                                d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zm0-18a8 8 0 1 1 0 16 8 8 0 0 1 0-16z" />
+                            <path d="M12 18a6 6 0 0 0 0-12v12z" />
+                        </svg>
+                    </button>
+                </div>
+                <div style="float:right;width: 40;height: 40;"></div>
+            </div>
+        </div>
+    </header>
+    <br>
+
+    <div style="flex: 1;">
+        <div class="center">
+            <div class="container"
+                style="margin: auto;max-width: 600;min-width: 300;margin-top: 20px;background-color: var(--div-bg-color);">
+                <div style="float: left;border-left: var(--solid-border)">
+                    <h2 style="font-size: 24px;margin-left: 20px;">检测结果</h2>
+                </div>
+                <br>
+                <br>
+                <div class="center">
+                    <div class="sites-grid div_a" id="sitesGrid">
                     </div>
                 </div>
-            `;
-            grid.appendChild(card);
-            // 绑定刷新按钮事件
-            const btn = card.querySelector('.refresh-btn');
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                checkSite(site, card);
-            });
-            // 开始检测
-            checkSite(site, card);
-        }
-    }
+            </div>
+        </div>
 
-    function escapeHtml(str) {
-        if (!str) return '';
-        return str.replace(/[&<>]/g, function(m) {
-            if (m === '&') return '&amp;';
-            if (m === '<') return '&lt;';
-            if (m === '>') return '&gt;';
-            return m;
-        }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
-            return c;
-        });
-    }
-
-    // 页面启动渲染
-    renderSites();
-</script>
+        <script src="./theme.js"></script>
+        <script src="./script.js"></script>
+    </div>
 </body>
+
 </html>

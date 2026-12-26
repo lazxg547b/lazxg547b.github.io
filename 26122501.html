@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卫星投影轨迹与同步轨道半径比 3D 修正版</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0b132b 0%, #02040a 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      inset: 0;
+    }
+    .panel {
+      position: absolute;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+    }
+    #info-panel { top: 16px; left: 16px; width: 330px; }
+    #info-panel h2 {
+      font-size: 15px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      padding-bottom: 5px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin: 5px 0;
+    }
+    .stat-value { color: #facc15; font-weight: bold; }
+    #solution-panel {
+      bottom: 16px;
+      left: 16px;
+      width: 330px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    #solution-panel h2 {
+      font-size: 14px;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    .formula {
+      background: rgba(30, 41, 59, 0.9);
+      padding: 6px 8px;
+      border-radius: 6px;
+      margin: 6px 0;
+      font-family: "Times New Roman", serif;
+      font-size: 15px;
+      text-align: center;
+      color: #7dd3fc;
+    }
+    .answer {
+      color: #4ade80;
+      font-weight: bold;
+      font-size: 15px;
+      text-align: center;
+      margin-top: 5px;
+    }
+    #controls {
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+      border: 1px solid #38bdf8;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.4); }
+    button.active { background: #38bdf8; color: #020617; font-weight: bold; }
+    .legend {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      margin-top: 8px;
+      justify-content: center;
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="info-panel" class="panel">
+    <h2>🛰️ 卫星星下点（垂直投影）监控</h2>
+    <div class="stat-row"><span>当前轨迹：</span><span id="status-text" class="stat-value">第 1 圈 ①</span></div>
+    <div class="stat-row"><span>模拟时间 t：</span><span id="time-text" class="stat-value">0.00 h</span></div>
+    <div class="stat-row"><span>地球自转角：</span><span id="earth-rot-text" class="stat-value">0.0°</span></div>
+    <div class="stat-row"><span>当前星下点经度：</span><span id="lon-text" class="stat-value">0.0°</span></div>
+    <div class="stat-row"><span>当前星下点纬度：</span><span id="lat-text" class="stat-value">0.0°</span></div>
+    <div class="stat-row"><span>相邻经线 / 每圈西移：</span><span class="stat-value">15° / 30°(2格)</span></div>
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8"></span>第1圈 ①</div>
+      <div class="legend-item"><span class="dot" style="background:#a855f7"></span>第2圈 ②</div>
+      <div class="legend-item"><span class="dot" style="background:#f97316"></span>第3圈 ③</div>
+    </div>
+  </div>
+
+  <div id="solution-panel" class="panel">
+    <h2>📐 物理推导</h2>
+    <div>每绕行一圈，地面投影向西移 <b>2格 = 30°</b>：</div>
+    <div class="formula">T<sub>卫</sub> = 30° ÷ (15°/h) = 2 h</div>
+    <div>同步卫星周期 T<sub>同</sub> = 24 h，开普勒第三定律：</div>
+    <div class="formula">
+      r<sub>同</sub> / r<sub>卫</sub> = (24 / 2)<sup>2/3</sup>
+      = 12<sup>2/3</sup> = <sup>3</sup>√144 = 2<sup>3</sup>√18
+    </div>
+    <div class="answer">✅ 正确答案：B. 2∛18</div>
+  </div>
+
+  <div id="controls" class="panel">
+    <button id="btn-play">⏸ 暂停</button>
+    <button id="btn-reset">🔄 重置</button>
+    <button id="btn-rotate" class="active">🌍 地球自转：开</button>
+    <button id="btn-speed">⏩ 速度：1x</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    // ==================== 1. 基础场景 ====================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(1.2, 3.8, 11.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(2.3, -0.1, 0);
+
+    // 灯光
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    dirLight.position.set(-6, 8, 9);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    rimLight.position.set(8, -5, -6);
+    scene.add(rimLight);
+
+    // 星空
+    const starsGeo = new THREE.BufferGeometry();
+    const starsPos = new Float32Array(1500 * 3);
+    for (let i = 0; i < starsPos.length; i++) starsPos[i] = (Math.random() - 0.5) * 120;
+    starsGeo.setAttribute('position', new THREE.BufferAttribute(starsPos, 3));
+    scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, opacity: 0.7, transparent: true })));
+
+    // ==================== 2. 物理与几何参数 ====================
+    const R_EARTH = 1.6;
+    const R_ORBIT = 2.9;
+    const INC = THREE.MathUtils.degToRad(45); // 轨道倾角 45°
+    const T_SAT = 2.0;                        // 卫星周期 2h
+    const T_EARTH = 24.0;                     // 地球自转周期 24h
+    const OMEGA_SAT = (Math.PI * 2) / T_SAT;
+    const OMEGA_EARTH = (Math.PI * 2) / T_EARTH;
+
+    // ==================== 3. 地球模型 ====================
+    // 坐标系约定：Y轴向上（北极），赤道在 XZ 平面
+    // 经度 λ 定义：x = r*cos(lat)*sin(λ), y = r*sin(lat), z = r*cos(lat)*cos(λ)
+    // λ 增大方向为向东（+X 为东/右），地球自转 rotation.y = +ω_E*t 向东旋转
+    const earthGroup = new THREE.Group();
+    scene.add(earthGroup);
+
+    const earthMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(R_EARTH, 64, 48),
+      new THREE.MeshPhongMaterial({
+        color: 0x1e40af,
+        emissive: 0x091938,
+        shininess: 25,
+        transparent: true,
+        opacity: 0.88
+      })
+    );
+    earthGroup.add(earthMesh);
+
+    // 经线（每 15° 一条，共 24 条）
+    for (let i = 0; i < 24; i++) {
+      const lon = THREE.MathUtils.degToRad(i * 15);
+      const pts = [];
+      for (let j = 0; j <= 64; j++) {
+        const lat = -Math.PI / 2 + (j / 64) * Math.PI;
+        const r = R_EARTH * 1.003;
+        pts.push(new THREE.Vector3(
+          r * Math.cos(lat) * Math.sin(lon),
+          r * Math.sin(lat),
+          r * Math.cos(lat) * Math.cos(lon)
+        ));
+      }
+      const isPrime = i === 0;
+      const mat = new THREE.LineBasicMaterial({
+        color: isPrime ? 0x38bdf8 : 0x60a5fa,
+        transparent: true,
+        opacity: isPrime ? 0.85 : 0.32
+      });
+      earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+    }
+
+    // 纬线
+    for (let latDeg = -75; latDeg <= 75; latDeg += 15) {
+      const lat = THREE.MathUtils.degToRad(latDeg);
+      const pts = [];
+      for (let j = 0; j <= 64; j++) {
+        const lon = (j / 64) * Math.PI * 2;
+        const r = R_EARTH * 1.003;
+        pts.push(new THREE.Vector3(
+          r * Math.cos(lat) * Math.sin(lon),
+          r * Math.sin(lat),
+          r * Math.cos(lat) * Math.cos(lon)
+        ));
+      }
+      const isEq = latDeg === 0;
+      const mat = new THREE.LineBasicMaterial({
+        color: isEq ? 0xfacc15 : 0x60a5fa,
+        transparent: true,
+        opacity: isEq ? 0.95 : 0.22
+      });
+      earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+    }
+
+    // 赤道高亮环
+    const eqRing = new THREE.Mesh(
+      new THREE.TorusGeometry(R_EARTH * 1.006, 0.016, 16, 100),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    eqRing.rotation.x = Math.PI / 2;
+    earthGroup.add(eqRing);
+
+    // ==================== 4. 卫星轨道与卫星 ====================
+    // 轨道局部平面在 XZ 平面，然后绕 Z 轴倾斜 INC：
+    // 局部 (R*sinθ, 0, R*cosθ) -> 世界 (R*sinθ*cos i, R*sinθ*sin i, R*cosθ)
+    const orbitGroup = new THREE.Group();
+    orbitGroup.rotation.z = INC;
+    scene.add(orbitGroup);
+
+    const orbitRing = new THREE.Mesh(
+      new THREE.TorusGeometry(R_ORBIT, 0.013, 16, 128),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+    );
+    orbitRing.rotation.x = Math.PI / 2; // 放在 XZ 平面，与 satGroup 局部位置一致！
+    orbitGroup.add(orbitRing);
+
+    // 卫星模型
+    const satGroup = new THREE.Group();
+    orbitGroup.add(satGroup);
+
+    const satBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.6, roughness: 0.2 })
+    );
+    satGroup.add(satBody);
+
+    const panelMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.6
+    });
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.22, 0.025), panelMat);
+    pL.position.x = -0.4;
+    satGroup.add(pL);
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.22, 0.025), panelMat);
+    pR.position.x = 0.4;
+    satGroup.add(pR);
+
+    // 径向投影虚线（从卫星垂直指向地表，始终沿地心-卫星半径）
+    const projLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const projLine = new THREE.Line(
+      projLineGeo,
+      new THREE.LineDashedMaterial({ color: 0x4ade80, dashSize: 0.12, gapSize: 0.06 })
+    );
+    scene.add(projLine);
+
+    // 实时地表投影点（世界坐标中位于卫星径向与球面交点）
+    const subPointMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+    );
+    scene.add(subPointMesh);
+
+    // 地球表面历史轨迹点（挂载在 earthGroup 下，随地球一起自转）
+    const footprintGroup = new THREE.Group();
+    earthGroup.add(footprintGroup);
+
+    // ==================== 5. 右侧展开投影图 Canvas ====================
+    const MAP_W = 6.4;
+    const MAP_H = 3.9;
+    const mapCanvas = document.createElement('canvas');
+    mapCanvas.width = 1024;
+    mapCanvas.height = 624;
+    const ctx = mapCanvas.getContext('2d');
+
+    const mapTexture = new THREE.CanvasTexture(mapCanvas);
+    mapTexture.minFilter = THREE.LinearFilter;
+
+    const mapPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_W, MAP_H),
+      new THREE.MeshBasicMaterial({ map: mapTexture, transparent: true, side: THREE.DoubleSide })
+    );
+    mapPlane.position.set(4.8, 0.15, -0.2);
+    mapPlane.rotation.y = -0.22;
+    scene.add(mapPlane);
+
+    const borderLine = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(MAP_W, MAP_H)),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+    );
+    mapPlane.add(borderLine);
+
+    // 经度窗口：[-90°, 270°]，共 24 格 = 360°
+    const MIN_LON = -90;
+    const MAX_LON = 270;
+
+    function lonLatToCanvas(lonDeg, latDeg) {
+      const x = ((lonDeg - MIN_LON) / (MAX_LON - MIN_LON)) * mapCanvas.width;
+      const y = mapCanvas.height * 0.52 - (latDeg / 90) * (mapCanvas.height * 0.38);
+      return { x, y };
+    }
+
+    const tracks = [[], [], []];
+    const trackColors = ['#38bdf8', '#a855f7', '#f97316'];
+    const trackLabels = ['①', '②', '③'];
+
+    function drawMapPanel() {
+      ctx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+      // 背景
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+      // 标题
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
+      ctx.fillText('卫星地面垂直投影展开图（经线间隔 15°）', 24, 40);
+
+      // 每 15° 经线
+      for (let lon = MIN_LON; lon <= MAX_LON; lon += 15) {
+        const { x } = lonLatToCanvas(lon, 0);
+        ctx.strokeStyle = lon === 0 ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.32)';
+        ctx.lineWidth = lon === 0 ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, 64);
+        ctx.lineTo(x, mapCanvas.height - 28);
+        ctx.stroke();
+      }
+
+      // 纬线
+      for (let lat = -60; lat <= 60; lat += 30) {
+        const { y } = lonLatToCanvas(0, lat);
+        ctx.strokeStyle = lat === 0 ? '#facc15' : 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = lat === 0 ? 3 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(18, y);
+        ctx.lineTo(mapCanvas.width - 18, y);
+        ctx.stroke();
+      }
+
+      // 赤道标注
+      const eqY = lonLatToCanvas(0, 0).y;
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+      ctx.fillText('赤道', 26, eqY - 8);
+
+      // 绘制三圈轨迹
+      tracks.forEach((pts, idx) => {
+        if (pts.length < 2) return;
+        ctx.strokeStyle = trackColors[idx];
+        ctx.lineWidth = 4.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const { x, y } = lonLatToCanvas(p.lon, p.lat);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // 在轨迹中段靠上位置标注序号 ①②③
+        if (pts.length > 10) {
+          const markPt = pts[Math.floor(pts.length * 0.38)];
+          const pos = lonLatToCanvas(markPt.lon, markPt.lat);
+          ctx.fillStyle = trackColors[idx];
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText(trackLabels[idx], pos.x - 8, pos.y - 12);
+        }
+      });
+
+      // 标注相邻两圈西移 2格(30°)
+      if (tracks[0].length > 20 && tracks[1].length > 10) {
+        const p1 = tracks[0][Math.floor(tracks[0].length * 0.25)];
+        const p2 = tracks[1][Math.floor(tracks[1].length * 0.25)];
+        if (p1 && p2) {
+          const c1 = lonLatToCanvas(p1.lon, 0);
+          const c2 = lonLatToCanvas(p2.lon, 0);
+          const yArrow = 92;
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(c1.x, yArrow);
+          ctx.lineTo(c2.x, yArrow);
+          ctx.stroke();
+
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+          ctx.fillText('每圈西移 2格 = 30°', (c1.x + c2.x) / 2 - 75, yArrow - 10);
+        }
+      }
+
+      mapTexture.needsUpdate = true;
+    }
+
+    // ==================== 6. 核心物理更新 ====================
+    let isPlaying = true;
+    let earthRotates = true;
+    let simTime = 0;
+    let lastFrameTime = performance.now();
+    let speedMult = 1.0;
+    let lastFootprintTime = -1;
+
+    function clearFootprints() {
+      while (footprintGroup.children.length > 0) {
+        const child = footprintGroup.children.pop();
+        child.geometry.dispose();
+        child.material.dispose();
+      }
+    }
+
+    function addFootprint(latRad, lonGroundRad, colorHex) {
+      const r = R_EARTH * 1.012;
+      const x = r * Math.cos(latRad) * Math.sin(lonGroundRad);
+      const y = r * Math.sin(latRad);
+      const z = r * Math.cos(latRad) * Math.cos(lonGroundRad);
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.032, 8, 8),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      dot.position.set(x, y, z);
+      footprintGroup.add(dot);
+    }
+
+    function resetSimulation() {
+      simTime = 0;
+      tracks[0] = [];
+      tracks[1] = [];
+      tracks[2] = [];
+      lastFootprintTime = -1;
+      clearFootprints();
+      updateScene(0);
+    }
+
+    function updateScene(tHours) {
+      // 1. 地球自转角（向东旋转 = 绕 Y 轴正向）
+      const earthAngle = earthRotates ? OMEGA_EARTH * tHours : 0;
+      earthGroup.rotation.y = earthAngle;
+
+      // 2. 卫星轨道相位 θ
+      const theta = OMEGA_SAT * tHours;
+
+      // 卫星在轨道局部平面 (XZ) 的位置，随后由 orbitGroup.rotation.z = INC 倾斜到世界
+      const localX = R_ORBIT * Math.sin(theta);
+      const localZ = R_ORBIT * Math.cos(theta);
+      satGroup.position.set(localX, 0, localZ);
+
+      // 卫星世界坐标（与 orbitGroup 旋转完全一致）
+      const sx = R_ORBIT * Math.sin(theta) * Math.cos(INC);
+      const sy = R_ORBIT * Math.sin(theta) * Math.sin(INC);
+      const sz = R_ORBIT * Math.cos(theta);
+
+      // 3. 球面星下点惯性坐标（沿卫星径向按 R_EARTH/R_ORBIT 缩放）
+      const px = sx * (R_EARTH / R_ORBIT);
+      const py = sy * (R_EARTH / R_ORBIT);
+      const pz = sz * (R_EARTH / R_ORBIT);
+
+      subPointMesh.position.set(px, py, pz);
+
+      // 径向垂直投影虚线
+      projLine.geometry.setFromPoints([
+        new THREE.Vector3(sx, sy, sz),
+        new THREE.Vector3(px, py, pz)
+      ]);
+      projLine.computeLineDistances();
+
+      // 4. 球面经纬度计算
+      // 纬度 φ = asin(sinθ * sin i)
+      const latRad = Math.asin(Math.sin(theta) * Math.sin(INC));
+      const latDeg = THREE.MathUtils.radToDeg(latRad);
+
+      // 惯性系经度 λ_inertial = atan2(sinθ*cos i, cosθ) ∈ [0, 2π)
+      let lonInertialRad = Math.atan2(Math.sin(theta) * Math.cos(INC), Math.cos(theta));
+      if (lonInertialRad < 0) lonInertialRad += Math.PI * 2;
+
+      // 地球固连经度 λ_ground = λ_inertial - earthAngle
+      let lonGroundRad = lonInertialRad - earthAngle;
+      // 归一化到 [-π, π]
+      lonGroundRad = Math.atan2(Math.sin(lonGroundRad), Math.cos(lonGroundRad));
+      const lonGroundDeg = THREE.MathUtils.radToDeg(lonGroundRad);
+
+      // 5. 展开图连续经度（每圈从 0..360° 展开，再减去地球累计自转，自然向西平移 30°/圈）
+      const loopIndex = Math.min(2, Math.floor(tHours / T_SAT));
+      const thetaInLoop = theta - loopIndex * Math.PI * 2; // [0, 2π]
+      let lonLoopRad = Math.atan2(Math.sin(thetaInLoop) * Math.cos(INC), Math.cos(thetaInLoop));
+      if (lonLoopRad < 0) lonLoopRad += Math.PI * 2;
+      const lonLoopDeg = THREE.MathUtils.radToDeg(lonLoopRad);
+      const earthDeg = THREE.MathUtils.radToDeg(earthAngle);
+      const mapLonDeg = lonLoopDeg - earthDeg;
+
+      if (tHours <= T_SAT * 3 + 0.001) {
+        tracks[loopIndex].push({ lon: mapLonDeg, lat: latDeg });
+      }
+
+      // 6. 在地球表面留下历史投影轨迹点（挂载在 earthGroup 上，使用固连经度）
+      if (tHours - lastFootprintTime >= 0.025 && tHours > 0) {
+        lastFootprintTime = tHours;
+        const colorHex = [0x38bdf8, 0xa855f7, 0xf97316][loopIndex];
+        addFootprint(latRad, lonGroundRad, colorHex);
+      }
+
+      // 7. 重绘展开图与 UI
+      drawMapPanel();
+      document.getElementById('time-text').textContent = `${tHours.toFixed(2)} h`;
+      document.getElementById('earth-rot-text').textContent = `${earthDeg.toFixed(1)}°`;
+      document.getElementById('lon-text').textContent = `${lonGroundDeg.toFixed(1)}°`;
+      document.getElementById('lat-text').textContent = `${latDeg.toFixed(1)}°`;
+
+      const labels = ['第 1 圈 ①', '第 2 圈 ②', '第 3 圈 ③'];
+      document.getElementById('status-text').textContent = labels[loopIndex];
+    }
+
+    // ==================== 7. 动画循环与交互 ====================
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+
+      if (isPlaying) {
+        simTime += dt * 0.32 * speedMult;
+        if (simTime >= T_SAT * 3) {
+          simTime = T_SAT * 3;
+          isPlaying = false;
+          document.getElementById('btn-play').textContent = '▶ 播放';
+        }
+        updateScene(simTime);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    document.getElementById('btn-play').addEventListener('click', (e) => {
+      if (simTime >= T_SAT * 3) resetSimulation();
+      isPlaying = !isPlaying;
+      e.target.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放';
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      resetSimulation();
+      isPlaying = true;
+      document.getElementById('btn-play').textContent = '⏸ 暂停';
+    });
+
+    document.getElementById('btn-rotate').addEventListener('click', (e) => {
+      earthRotates = !earthRotates;
+      e.target.textContent = earthRotates ? '🌍 地球自转：开' : '🚫 地球自转：关';
+      e.target.classList.toggle('active', earthRotates);
+      resetSimulation();
+      isPlaying = true;
+      document.getElementById('btn-play').textContent = '⏸ 暂停';
+    });
+
+    document.getElementById('btn-speed').addEventListener('click', (e) => {
+      speedMult = speedMult === 1.0 ? 2.0 : (speedMult === 2.0 ? 0.5 : 1.0);
+      e.target.textContent = `⏩ 速度：${speedMult}x`;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    updateScene(0);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
